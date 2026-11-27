@@ -316,6 +316,12 @@ Atalhos na tela inicial*.
 Tocar na capa abre os detalhes (sinopse, estúdio, gêneros). O botão **Youcine** envia o
 título; sem MacroDroid configurado, o app copia o título e abre o Youcine para você colar.
 
+**O Youcine não achou?** Nos detalhes do anime aparece *Buscar como:* com os outros nomes
+conhecidos (inglês, romaji, sinônimos e recortes como o trecho antes de ":"). Ex.: o AniList
+chama de *Tsuyokute New Saga*, mas no Youcine está como *New Saga*. Tocar num nome envia a
+busca e deixa esse nome salvo para aquele anime, então o botão **Youcine** já usa ele nas
+próximas vezes.
+
 ## Problemas comuns
 
 | Sintoma | Causa e solução |
@@ -323,7 +329,7 @@ título; sem MacroDroid configurado, o app copia o título e abre o Youcine para
 | Cola `[title]` ou `{lv=title}` literal | Falta a variável local `title` (passo 4.1) ou o nome está diferente. |
 | Youcine abre e fica na home | X,Y errado para o seu celular → passo 5. |
 | Nada acontece | Acessibilidade do MacroDroid desligou (MIUI desliga ao limpar memória). Reative e deixe a bateria *Sem restrições*. |
-| Busca vazia ou anime não encontrado | O nome no Youcine é outro. Troque o idioma do título em Config ou use *Copiar*. |
+| Busca vazia ou anime não encontrado | O nome no Youcine é outro. Abra os detalhes e use *Buscar como:* (fica salvo por anime), troque o idioma do título em Config ou use *Copiar*. |
 | Login: `invalid redirect` | Redirect URL do client ≠ endereço aberto (passo 2). |
 | "Muitas buscas em pouco tempo" | Limite do AniList (~90 req/min). Espere 1 min. |
 | Reinstalou o MacroDroid | O ID do webhook muda. Cole a nova URL em Config. |

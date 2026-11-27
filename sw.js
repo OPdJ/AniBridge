@@ -1,4 +1,4 @@
-const CACHE = 'anibridge-v5';
+const CACHE = 'anibridge-v6';
 const ASSETS = [
   './',
   './index.html',

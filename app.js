@@ -4,7 +4,7 @@
    AniBridge — listas do AniList + busca no Youcine
    ========================================================= */
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 
 /* ---------------- storage ---------------- */
 const LS = {
@@ -20,6 +20,7 @@ const LS = {
 const F_MEDIA = `
   id idMal
   title{romaji english native}
+  synonyms
   coverImage{large extraLarge}
   bannerImage
   format seasonYear season episodes duration
@@ -216,12 +217,55 @@ function cleanTitle(t) {
     .trim();
 }
 
-function titleOf(m) {
+// Nome escolhido manualmente por anime ("Buscar como…"), lembrado no aparelho.
+const ALIAS = LS.get('alias', {});
+
+function baseTitle(m) {
   if (!m) return '';
   const p = S.settings.titlePref;
-  let t = (m.title && (m.title[p] || m.title.romaji || m.title.english || m.title.native)) || '';
+  let t = (m.title && (m.title[p] || m.title.english || m.title.romaji || m.title.native)) || '';
   if (S.settings.suffixClean) t = cleanTitle(t);
   return t;
+}
+
+function titleOf(m) {
+  if (!m) return '';
+  return ALIAS[m.id] || baseTitle(m);
+}
+
+function setAlias(m, t) {
+  if (!m) return;
+  if (!t || t === baseTitle(m)) delete ALIAS[m.id];
+  else ALIAS[m.id] = t;
+  LS.set('alias', ALIAS);
+}
+
+// Todos os nomes plausíveis para a busca do Youcine: inglês, romaji, sinônimos
+// em alfabeto latino e recortes (antes/depois de ":" e " - "). Ex.: o romaji
+// "Tsuyokute New Saga" não acha nada, mas o inglês "New Saga" acha.
+function titleVariants(m) {
+  if (!m) return [];
+  const t = m.title || {};
+  const raw = [t.english, t.romaji, ...(m.synonyms || [])]
+    .filter(s => s && /^[\x20-\x7EÀ-ɏ‘-”…]+$/.test(s));
+  const out = [];
+  const seen = new Set();
+  const add = (s) => {
+    s = cleanTitle(s).replace(/\s+/g, ' ').trim();
+    const k = s.toLowerCase();
+    if (s.length < 2 || seen.has(k)) return;
+    seen.add(k); out.push(s);
+  };
+  for (const s of raw) add(s);
+  // Recortes: parte antes/depois de ":" ou " - ", ignorando pedaços genéricos
+  // ("The", "Final Season", "Part 2", "Arc"...) que não identificam o anime.
+  const GENERIC = /^(the|a|an|final|last|season|part|parte|temporada|cour|arc|hen|movie|film|filme|special|ova|ona|tv|chapter|\d+(st|nd|rd|th)?|[ivx]+)$/i;
+  const isGeneric = (p) => p.split(/\s+/).every(w => GENERIC.test(w));
+  for (const s of raw) {
+    const parts = cleanTitle(s).split(/\s*[:：]\s+|\s+[-–—]\s+/).map(p => p.trim()).filter(Boolean);
+    if (parts.length > 1) parts.filter(p => !isGeneric(p)).forEach(add);
+  }
+  return out.slice(0, 8);
 }
 
 /* ---------------- Youcine ---------------- */
@@ -701,6 +745,7 @@ function openSheet(m) {
       </div>
     </div>
     <p class="desc">${esc(desc)}</p>
+    ${variantsHtml(m)}
     <div class="row" style="margin-top:14px">
       <button class="btn warm" data-act="yc" data-mid="${m.id}">Buscar no Youcine</button>
       <button class="btn ghost" data-act="copy" data-mid="${m.id}">Copiar título</button>
@@ -709,6 +754,20 @@ function openSheet(m) {
     </div>
   </div>`;
   el.hidden = false;
+}
+
+function variantsHtml(m) {
+  const cur = titleOf(m);
+  const vs = titleVariants(m);
+  if (!vs.some(v => v.toLowerCase() === cur.toLowerCase())) vs.unshift(cur);
+  if (vs.length < 2) return '';
+  return `<div style="margin-top:12px">
+    <p class="muted" style="margin:0 0 6px">O Youcine não achou? Buscar como:</p>
+    <div class="chips">${vs.map((v, i) =>
+      `<button class="chip ${v === cur ? 'on' : ''}" data-act="yc-as" data-mid="${m.id}" data-v="${i}">${esc(v)}</button>`
+    ).join('')}</div>
+    <p class="muted" style="margin:6px 0 0;font-size:12px">O nome tocado é enviado e fica salvo para este anime.</p>
+  </div>`;
 }
 
 function closeSheet() { S.sheet = null; const el = $('#sheet'); el.hidden = true; el.innerHTML = ''; }
@@ -864,6 +923,20 @@ document.addEventListener('click', async (ev) => {
     case 'yc':
       await sendToYoucine(titleOf(media));
       break;
+
+    case 'yc-as': {
+      if (!media) return;
+      const cur = titleOf(media);
+      const vs = titleVariants(media);
+      if (!vs.some(v => v.toLowerCase() === cur.toLowerCase())) vs.unshift(cur);
+      const v = vs[+el.dataset.v];
+      if (!v) return;
+      setAlias(media, v);
+      openSheet(media);
+      renderGrid();
+      await sendToYoucine(v);
+      break;
+    }
 
     case 'copy':
       await copyText(titleOf(media), 'Título copiado.');
